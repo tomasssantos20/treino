@@ -31,7 +31,7 @@ const PLANO_BASE = {
     { id: '0', hora: '08:00', nome: 'Pequeno-almoço', desc: '3 torradas de pão de chia, 100 g de queijo cottage, 300 ml de leite', kcal: 540, p: 34, h: 65, l: 16 },
     { id: '1', hora: '10:30', nome: 'Lanche da manhã', desc: '1 iogurte, 1 banana, um punhado de nozes', kcal: 340, p: 9, h: 34, l: 19 },
     { id: '2', hora: '13:00', nome: 'Almoço', desc: '100 g de arroz ou massa em cru, 130 g de frango, peru ou peixe, legumes, 1 colher de sopa de azeite', kcal: 660, p: 40, h: 86, l: 16 },
-    { id: '3', hora: '17:00', nome: 'Batido', desc: '300 ml de leite, 60 g de aveia, 1 banana, 1 colher de sopa de manteiga de amendoim', kcal: 560, p: 23, h: 77, l: 17 },
+    { id: '3', hora: '17:00', nome: 'Lanche da tarde', desc: 'Batido: 300 ml de leite, 60 g de aveia, 1 banana, 1 colher de sopa de manteiga de amendoim', kcal: 560, p: 23, h: 77, l: 17 },
     { id: '4', hora: '20:30', nome: 'Jantar', desc: '400 g de batata ou 100 g de massa, 130 g de carne ou peixe ou 2-3 ovos, legumes, 1 colher de sopa de azeite', kcal: 640, p: 39, h: 76, l: 20 },
     { id: '5', hora: '22:30', nome: 'Ceia', desc: '1 fatia de pão com 1 colher de sopa de manteiga de amendoim, 1 peça de fruta', kcal: 260, p: 8, h: 37, l: 10 }
   ],

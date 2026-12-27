@@ -264,7 +264,7 @@ form .bts .bt{flex:1;padding:0 10px}
 .g-lista{background:var(--sup);border-radius:16px;margin-top:12px}
 
 /* O que comi */
-#comi{padding:16px;gap:12px;border-bottom:1px solid var(--line)}
+#comi{grid-template-columns:2fr 3fr;padding:16px;gap:12px;border-bottom:1px solid var(--line)}
 #comi+.linha,#comi+datalist+.linha{border-top:0}
 .linha.soma{background:var(--sup2);align-items:center}
 .soma .r{color:var(--ink)}.soma .r b{font:700 24px/1.1 var(--cond)}.soma small{font-size:15px}

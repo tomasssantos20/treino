@@ -55,6 +55,8 @@ function limpar(o) {
   const ok = l => (Array.isArray(l) ? l : []).filter(x => x && id(x.id) && x.nome);
   for (const d of [1, 3]) r.exercicios[d] = ok(o.exercicios[d]).map(x => ({ id: id(x.id), nome: t(x.nome), series: Math.round(n(x.series, 1, 10, 3)), reps: t(x.reps), descanso: Math.round(n(x.descanso, 5, 900, 60)), par: !!x.par, carga: !!x.carga, nota: t(x.nota) }));
   r.refeicoes = ok(o.refeicoes).map(x => ({ id: id(x.id), hora: /^\d\d:\d\d$/.test(x.hora) ? x.hora : '', nome: t(x.nome), desc: t(x.desc), kcal: Math.round(n(x.kcal, 0, 5000, 0)), p: mac(x, 'p'), h: mac(x, 'h'), l: mac(x, 'l') }));
+  // O lanche da tarde chamava-se «Batido».
+  for (const x of r.refeicoes) { const b = PLANO_BASE.refeicoes.find(y => y.id === '3'); if (x.id === '3' && x.nome === 'Batido' && b.desc === 'Batido: ' + x.desc) { x.nome = b.nome; x.desc = b.desc; } }
   // Planos guardados antes de haver proteína: usa os valores de base nas refeições que não foram mudadas.
   for (const x of r.refeicoes) { const b = PLANO_BASE.refeicoes.find(y => y.id === x.id); if (b && x.p === null && x.h === null && x.l === null && b.desc === x.desc && b.kcal === x.kcal) Object.assign(x, { p: b.p, h: b.h, l: b.l }); }
   r.compras = ok(o.compras).map(x => ({ id: id(x.id), nome: t(x.nome), qtd: t(x.qtd) }));
