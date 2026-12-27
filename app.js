@@ -141,11 +141,36 @@ function painel() {
   return `<div class="anel"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52"/><circle class="v" cx="60" cy="60" r="52" pathLength="100" stroke-dasharray="${pc} 200" ${c.v ? '' : 'stroke-opacity="0"'}/></svg><div><b id="kf">${Math.abs(falta)}</b><span>${falta > 0 ? 'kcal em falta' : 'kcal a mais'}</span></div></div>
     <div class="pn"><p class="pn-t"><b id="kc">${c.v}</b> de ${c.meta} kcal</p><p class="mut">${esc(orientacao(k))}</p></div>`;
 }
-const kcal = () => { $('painel').innerHTML = painel(); };
+
+// O que está a ser escrito em «O que comi». ref null = a app sugere a refeição.
+let N = { nome: '', kcal: '', ref: null };
+function secComi(k) {
+  const c = contas(k), me = reg('dias', k).me || {}, falta = c.meta - c.v, ref = N.ref ?? refSugerida();
+  const l = [...P.refeicoes.filter(m => me[m.id] && !comeu(k, m.id)).map(m => ({ h: m.hora, t: `<div class="linha"><span class="t"><b>${esc(m.nome)}</b><small>Como no plano</small></span><span class="r">${m.kcal} kcal</span></div>` })),
+    ...comidas(k).map(f => ({ h: f.hora, t: `<button class="linha" id="fx-${esc(f.id)}" data-fx="${esc(f.id)}" aria-label="Editar ${esc(f.nome)}, ${+f.kcal || 0} kcal"><span class="t"><b>${esc(f.nome)}</b><small>${esc(P.refeicoes.find(m => m.id === f.ref)?.nome || 'Extra')}${f.hora ? ', ' + esc(horaPt(f.hora)) : ''}</small></span><span class="r">${+f.kcal || 0} kcal</span>${icone('dir')}</button>` }))].sort((a, b) => (a.h || '').localeCompare(b.h || ''));
+  const antes = Object.keys(conhecidas());
+  return `<div class="cab"><h2>O que comi</h2></div><div class="card">
+    <form id="comi"><label class="n1"><span>O que comeste</span><input id="n-nome" maxlength="60" list="n-lista" placeholder="Ex.: arroz com frango" autocomplete="off" enterkeyhint="next" value="${esc(N.nome)}"></label><datalist id="n-lista">${antes.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+      <label class="meio"><span>Calorias</span><input id="n-kcal" inputmode="numeric" maxlength="4" placeholder="kcal" autocomplete="off" enterkeyhint="done" value="${esc(N.kcal)}"></label>
+      <label class="meio"><span>Refeição</span><select id="n-ref">${[...P.refeicoes.map(m => [m.id, m.nome]), ['', 'Extra']].map(([v, n]) => `<option value="${esc(v)}" ${v === ref ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+      <button class="bt p">${icone('mais')}Juntar</button></form>
+    ${l.map(x => x.t).join('') || '<p class="linha mut">Ainda não registaste nada neste dia.</p>'}
+    <div class="linha soma"><span class="t"><b>Total</b><small>${falta > 0 ? 'Faltam' : 'A mais'}</small></span><span class="r"><b>${c.v} kcal</b><small>${Math.abs(falta)} kcal</small></span></div></div>`;
+}
+// Comidas já escritas antes, com as últimas calorias, para não as repetires.
+function conhecidas() { const r = {}; for (const k of Object.keys(D.dias).sort()) for (const f of D.dias[k].fx || []) if (f.nome && +f.kcal) r[f.nome] = +f.kcal; return r; }
+function juntarComida() {
+  const kc = Math.min(5000, Math.round(num(N.kcal))), nome = N.nome.trim(), k = chave(dia), ref = $('n-ref').value, d = new Date();
+  if (!nome) { avisar('Escreve o que comeste.'); return $('n-nome').focus(); }
+  if (!kc) { avisar('Escreve quantas calorias foram.'); return $('n-kcal').focus(); }
+  guardar('dias', k, o => { o.fx = [...(o.fx || []), { id: 'f' + Date.now().toString(36), ref, nome, kcal: kc, itens: [], hora: pad(d.getHours()) + ':' + pad(d.getMinutes()) }]; if (ref) o.me = { ...o.me, [ref]: true }; });
+  N = { nome: '', kcal: '', ref }; document.activeElement?.blur(); desenhar();
+  const c = contas(k); avisar(c.v < c.meta ? `${nome}: ${kc} kcal. Faltam ${c.meta - c.v}.` : `${nome}: ${kc} kcal. Meta do dia cumprida.`);
+}
 
 function ecraDia() {
   const k = chave(dia), r = reg('dias', k), exs = P.exercicios[dia.getDay()];
-  let h = `<div class="card pad"><div id="painel">${painel()}</div><div class="bts dois">${FOTOS ? `<label class="bt p">${icone('camera')}Fotografar comida<input type="file" id="foto" accept="image/*" capture="environment"></label>` : ''}<button class="bt ${FOTOS ? '' : 'p'}" id="escrever">${icone('lapis')}${FOTOS ? 'Escrever' : 'Registar outra comida'}</button></div></div>`;
+  let h = `<div class="card pad"><div id="painel">${painel()}</div>${FOTOS ? `<div class="bts dois"><label class="bt p">${icone('camera')}Fotografar comida<input type="file" id="foto" accept="image/*" capture="environment"></label></div>` : ''}</div>` + secComi(k);
   if (exs) {
     const tot = exs.reduce((s, e) => s + seriesDe(e), 0), feitas = exs.reduce((s, e) => s + feitasDe(e), 0), fim = tot && feitas >= tot;
     h += `<div class="cab"><h2>Treino</h2><span class="mut">${feitas} de ${tot} séries</span></div>`;
@@ -161,13 +186,10 @@ function ecraDia() {
       }
     }
   }
-  const linhaFx = f => `<button class="linha" id="fx-${esc(f.id)}" data-fx="${esc(f.id)}">${f.foto ? `<img src="${esc(f.foto)}" alt="" width="48" height="48">` : `<span class="semfoto">${icone('ok')}</span>`}<span class="t"><b>${esc(f.nome)}</b><small>${esc((f.itens || []).map(i => i.nome).join(', ') || 'Escrito à mão')}</small></span><span class="r">${esc(f.hora || '')}<br>${+f.kcal || 0} kcal</span></button>`;
-  const fx = comidas(k), soltas = fx.filter(f => !P.refeicoes.some(m => m.id === f.ref));
-  h += `<div class="cab"><h2>Refeições</h2></div>
-    <div class="card">${P.refeicoes.map(m => comeu(k, m.id) ? `<div class="grupo"><p>${esc(m.nome)}<span>plano: ${m.kcal} kcal</span></p>${fx.filter(f => f.ref === m.id).map(linhaFx).join('')}</div>` : `<label class="linha"><input type="checkbox" id="m-${m.id}" data-me="${m.id}" ${r.me?.[m.id] ? 'checked' : ''}><span class="t"><b>${esc(m.nome)}</b><small>${esc(m.desc)}</small></span><span class="r">${horaPt(m.hora)}<br>${m.kcal} kcal</span></label>`).join('')}</div>
-    ${soltas.length ? `<div class="card"><div class="par">Fora do plano</div>${soltas.map(linhaFx).join('')}</div>` : ''}
+  h += `<div class="cab"><h2>Refeições do plano</h2></div>
+    <div class="card">${P.refeicoes.map(m => comeu(k, m.id) ? `<div class="linha"><span class="semfoto p">${icone('ok')}</span><span class="t"><b class="mut">${esc(m.nome)}</b><small>Em vez disto: ${esc(comidas(k).filter(f => f.ref === m.id).map(f => f.nome).join(', '))}</small></span><span class="r">${comidas(k).filter(f => f.ref === m.id).reduce((t, f) => t + (+f.kcal || 0), 0)} kcal</span></div>` : `<label class="linha"><input type="checkbox" id="m-${m.id}" data-me="${m.id}" ${r.me?.[m.id] ? 'checked' : ''}><span class="t"><b>${esc(m.nome)}</b><small>${esc(m.desc)}</small></span><span class="r">${horaPt(m.hora)}<br>${m.kcal} kcal</span></label>`).join('')}</div>
     <div class="card"><label class="linha"><input type="checkbox" id="cr" data-cr="1" ${r.cr ? 'checked' : ''}><span class="t"><b>Creatina</b><small>3 a 5 g, a qualquer hora</small></span></label></div>
-    <p class="nota">Comeste exatamente o que está no plano? Marca o visto. Se foi outra coisa, ${FOTOS ? 'fotografa' : 'regista-a no botão de cima'}. As calorias são sempre aproximadas.</p>`;
+    <p class="nota">Comeste exatamente o que está no plano? Marca o visto. Se foi outra coisa, ${FOTOS ? 'fotografa' : 'escreve-a em «O que comi»'}. As calorias são sempre aproximadas.</p>`;
   return h;
 }
 const acharEx = id => [...P.exercicios[1], ...P.exercicios[3]].find(e => e.id === id);
@@ -278,7 +300,7 @@ function guardarComida() {
   const r = { id, ref: C.ref, nome: (C.nome || '').trim() || 'Refeição', kcal: kc, itens: C.itens.map(({ b, ...i }) => i), hora: C.hora || pad(d.getHours()) + ':' + pad(d.getMinutes()), conf: C.conf, margem: C.margem, nota: C.nota, foto: C.mini };
   const velha = comidas(k).find(x => x.id === id)?.ref;
   guardar('dias', k, o => {
-    o.fx = [...(o.fx || []).filter(x => x.id !== id), r];
+    o.fx = C.id ? (o.fx || []).map(x => x.id === id ? r : x) : [...(o.fx || []), r];
     if (velha && velha !== r.ref && !o.fx.some(x => x.ref === velha)) o.me = { ...o.me, [velha]: false };
     if (r.ref) o.me = { ...o.me, [r.ref]: true };
   });
@@ -606,7 +628,7 @@ async function importar(t) {
 }
 
 /* ---------- Toques e escrita ---------- */
-const irPara = d => { dia = d; desenhar(); };
+const irPara = d => { dia = d; N = { nome: '', kcal: '', ref: null }; desenhar(); };
 document.addEventListener('click', ev => {
   const b = ev.target.closest('button'); if (!b || b.closest('#folha')) return;
   const s = b.dataset;
@@ -648,13 +670,17 @@ document.addEventListener('click', ev => {
 });
 document.addEventListener('input', ev => {
   const t = ev.target, s = t.dataset, k = chave(dia);
-  if (s.me) { guardar('dias', k, o => { o.me = { ...o.me, [s.me]: t.checked }; }); kcal(); }
+  if (s.me) { guardar('dias', k, o => { o.me = { ...o.me, [s.me]: t.checked }; }); const y = t.getBoundingClientRect().top; desenhar(); scrollBy(0, $(t.id).getBoundingClientRect().top - y); }
+  else if (t.id === 'n-nome') { N.nome = t.value; const c = conhecidas()[t.value]; if (c && !N.kcal) { N.kcal = String(c); $('n-kcal').value = c; } }
+  else if (t.id === 'n-kcal') N.kcal = t.value;
+  else if (t.id === 'n-ref') N.ref = t.value;
   else if (s.cr) guardar('dias', k, o => { o.cr = t.checked; });
   else if (s.ok) { const e = acharEx(s.ok); guardarEx(e.id, t.checked ? { ok: true, f: false, s: seriesDe(e) } : { ok: false, f: true }); if (!t.checked && reg('dias', k).ex[e.id].s === undefined) guardarEx(e.id, { s: seriesDe(e) }); desenhar(); }
   else if (s.ex) guardarEx(s.ex, { kg: num(t.value) });
   else if (s.pk) { const v = num(t.value); if (t.value.trim() && (v < 30 || v > 200)) return; guardar('dias', k, o => { o.kg = v; }); $('resumo').innerHTML = resumoPeso(); $('lista-peso').innerHTML = listaPeso() || '<div class="linha mut">As médias aparecem aqui.</div>'; graficos(); }
   else if (s.sh) { guardar('compras', chave(segunda(dia)), o => { o[s.sh] = t.checked; }); desenhar(); }
 });
+document.addEventListener('submit', ev => { if (ev.target.id === 'comi') { ev.preventDefault(); juntarComida(); } });
 document.addEventListener('change', ev => {
   const t = ev.target;
   if (t.id === 'imp') importar(t);
