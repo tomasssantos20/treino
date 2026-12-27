@@ -62,7 +62,7 @@ function limpar(o) {
 /* ---------- Estado do ecrã ---------- */
 const hojeK = () => chave(new Date());
 let dia = ler(hojeK()), visto = hojeK(), aba = 'dia', prog = 'peso', sub = 'regras', exSel = '', instalar = null;
-const ABAS = [['dia', 'Dia'], ['progresso', 'Progresso'], ['compras', 'Compras'], ['plano', 'Plano']];
+const ABAS = [['dia', 'Dia'], ['treino', 'Treino'], ['progresso', 'Progresso'], ['compras', 'Compras'], ['plano', 'Plano']];
 
 let avT;
 function avisar(txt, bt, fn, dura = 5000) {
@@ -88,7 +88,7 @@ function cabecalho() {
 function desenhar() {
   const f = document.activeElement?.id, chips = document.querySelector('.chips')?.scrollLeft;
   cabecalho();
-  $('main').innerHTML = { dia: ecraDia, progresso: ecraProgresso, compras: ecraCompras, plano: ecraPlano }[aba]();
+  $('main').innerHTML = { dia: ecraDia, treino: ecraTreino, progresso: ecraProgresso, compras: ecraCompras, plano: ecraPlano }[aba]();
   if (aba === 'progresso') graficos();
   if (chips) { const c = document.querySelector('.chips'); if (c) c.scrollLeft = chips; }
   if (f && document.activeElement?.id !== f) $(f)?.focus({ preventScroll: true });
@@ -118,6 +118,40 @@ function cartaoEx(e) {
       ${e.carga ? campoKg(e, r, 'k', s) : ''}
     </div></div>`;
 }
+/* ---------- Treino: separador ---------- */
+const NOMES = { 1: 'Treino A', 3: 'Treino B' };
+let tSel = 0; // treino que se está a ver; 0 = o do dia ou o próximo
+// O treino de um dia é o do calendário, a não ser que tenha sido feito outro nesse dia (tp).
+const tipoDia = k => reg('dias', k).tp || ({ 1: 1, 3: 3 })[ler(k).getDay()];
+const exsDia = () => P.exercicios[tipoDia(chave(dia))];
+const treinou = (k, t) => tipoDia(k) === t && P.exercicios[t].some(e => { const x = reg('dias', k).ex?.[e.id]; return x && (x.ok || x.s > 0); });
+const proximoDia = t => { for (let i = 0; i < 8; i++) { const d = mais(dia, i); if (d.getDay() === t && d >= INICIO) return d; } return mais(INICIO, t - 1); };
+const proximoTipo = () => proximoDia(1) <= proximoDia(3) ? 1 : 3;
+function resumoTreino(exs) {
+  if (!exs.length) return '<div class="card vazio"><h3>Sem exercícios</h3><p>Junta exercícios em Plano, Editar.</p></div>';
+  const tot = exs.reduce((s, e) => s + seriesDe(e), 0), feitas = exs.reduce((s, e) => s + feitasDe(e), 0), fim = feitas >= tot, p = passos().find(x => !x.feito) || passos()[0];
+  return `<div class="card treino"><div class="tr-fig">${FIGURAS(p.e.id, true)}</div><div class="tr-t"><h3>${fim ? 'Treino completo' : feitas ? 'A seguir: ' + esc(p.e.nome) : `${exs.length} exercícios, ${tot} séries`}</h3><p>${fim ? 'Bom trabalho. As cargas ficaram guardadas.' : feitas ? `${feitas} de ${tot} séries feitas` : leve(dia) ? 'Semana leve: metade das séries.' : 'Cerca de 45 minutos, com o descanso contado.'}</p><button class="bt" id="guiar">${fim ? 'Ver resumo' : feitas ? 'Continuar treino' : 'Começar treino'}</button></div></div>`;
+}
+const grupos = exs => { const l = []; for (let i = 0; i < exs.length; i++) { const g = [exs[i]]; while (exs[i].par && exs[i + 1]) g.push(exs[++i]); l.push(g); } return l; };
+function ecraTreino() {
+  const k = chave(dia), meu = tipoDia(k), t = tSel || meu || proximoTipo(), exs = P.exercicios[t], ativo = t === meu, hj = k === hojeK();
+  const cartoes = f => grupos(exs).map(g => `<div class="card">${g.length > 1 ? '<div class="par">Em par: uma série de cada, descanso no fim</div>' : ''}${g.map(f).join('')}</div>`).join('');
+  let h = seg('tsel', String(t), [['1', 'Treino A'], ['3', 'Treino B']]);
+  h += `<div class="cab t-cab"><h2>${DIAS[t][1].replace(/, 45 minutos$/, '')}</h2></div>`;
+  if (ativo) h += resumoTreino(exs) + (exs.length ? `<div class="cab"><h2>Exercícios</h2></div><p class="nota">Marca aqui as séries ou usa o treino guiado. Toca na figura para veres como se faz.</p>${cartoes(cartaoEx)}` : '');
+  else {
+    const outro = meu && treinou(k, meu), d = proximoDia(t);
+    h += `<div class="card pad"><div class="num"><div><b>${exs.length}</b><span>exercícios</span></div><div><b>${exs.reduce((s, e) => s + seriesDe(e), 0)}</b><span>séries</span></div><div><b>45 min</b><span>duração</span></div></div><p class="conselho">${outro ? `${hj ? 'Hoje' : 'Neste dia'} já fizeste o ${NOMES[meu]}.` : `Previsto para ${dataPt(d, { weekday: 'long', day: 'numeric', month: 'long' })}.`}</p>${exs.length && !outro ? `<div class="bts"><button class="bt p" id="fazer" data-tipo="${t}">${hj ? 'Fazer hoje' : 'Fazer neste dia'}</button></div>` : ''}</div>
+      <div class="cab"><h2>Exercícios</h2></div>${cartoes(e => { const u = e.carga && ultima(e.id, chave(mais(dia, 1))); return `<button class="linha prox" id="v-${e.id}" data-ver="${e.id}"><span class="ex-f">${FIGURAS(e.id)}</span><span class="t"><b>${esc(e.nome)}</b><small>${seriesDe(e)} × ${esc(e.reps)}, descanso ${e.descanso} s</small>${TECNICA[e.id] ? `<small>${TECNICA[e.id][0]}</small>` : ''}</span><span class="r">${u ? kgs(+u.kg) + ' kg' : ''}</span></button>`; })}`;
+  }
+  const w0 = semana(new Date());
+  h += `<div class="cab"><h2>As 12 semanas</h2><span class="mut">${[...Array(SEMANAS)].reduce((s, _, w) => s + [1, 3].filter(x => feitoNaSemana(w + 1, x)).length, 0)} de ${SEMANAS * 2} treinos</span></div>
+    <div class="card pad"><div class="sems">${[...Array(SEMANAS)].map((_, i) => { const w = i + 1, a = feitoNaSemana(w, 1), b = feitoNaSemana(w, 3); return `<div class="${w === w0 ? 'agora' : ''}" role="img" aria-label="Semana ${w}${leve(mais(INICIO, i * 7)) ? ', leve' : ''}: Treino A ${a ? 'feito' : 'por fazer'}, Treino B ${b ? 'feito' : 'por fazer'}"><b>${w}</b><span><i class="${a ? 'f' : ''}">A</i><i class="${b ? 'f' : ''}">B</i></span><small>${leve(mais(INICIO, i * 7)) ? 'leve' : ''}</small></div>`; }).join('')}</div></div>
+    <div class="bts"><button class="bt" id="ed-treino">Editar exercícios</button></div>`;
+  return h;
+}
+const feitoNaSemana = (w, t) => [0, 1, 2, 3, 4, 5, 6].some(i => treinou(chave(mais(INICIO, (w - 1) * 7 + i)), t));
+
 /* ---------- Comida: contas do dia ---------- */
 const SUGESTOES = [[105, '1 banana'], [180, '50 g de arroz ou massa, pesados em cru'], [270, '1 banana e 25 g de nozes'], [330, '1 fatia de pão com manteiga de amendoim e um copo de leite'], [560, 'um batido como o do plano']];
 const comidas = k => reg('dias', k).fx || [];
@@ -169,23 +203,10 @@ function juntarComida() {
 }
 
 function ecraDia() {
-  const k = chave(dia), r = reg('dias', k), exs = P.exercicios[dia.getDay()];
+  const k = chave(dia), r = reg('dias', k), exs = exsDia();
   let h = `<div class="card pad"><div id="painel">${painel()}</div>${FOTOS ? `<div class="bts dois"><label class="bt p">${icone('camera')}Fotografar comida<input type="file" id="foto" accept="image/*" capture="environment"></label></div>` : ''}</div>` + secComi(k);
-  if (exs) {
-    const tot = exs.reduce((s, e) => s + seriesDe(e), 0), feitas = exs.reduce((s, e) => s + feitasDe(e), 0), fim = tot && feitas >= tot;
-    h += `<div class="cab"><h2>Treino</h2><span class="mut">${feitas} de ${tot} séries</span></div>`;
-    if (!exs.length) h += '<div class="card vazio"><h3>Sem exercícios</h3><p>Junta exercícios em Plano, Editar.</p></div>';
-    else {
-      const p = passos().find(x => !x.feito) || passos()[0];
-      h += `<div class="card treino"><div class="tr-fig">${FIGURAS(p.e.id, true)}</div><div class="tr-t"><h3>${fim ? 'Treino completo' : feitas ? 'A seguir: ' + esc(p.e.nome) : `${exs.length} exercícios, ${tot} séries`}</h3><p>${fim ? 'Bom trabalho. As cargas ficaram guardadas.' : leve(dia) ? 'Semana leve: metade das séries.' : 'Um exercício de cada vez, com o descanso contado.'}</p><button class="bt" id="guiar">${fim ? 'Ver resumo' : feitas ? 'Continuar treino' : 'Começar treino'}</button></div></div>
-      <p class="nota">Também podes marcar aqui. Tira o visto se não fizeste as repetições todas.</p>`;
-      for (let i = 0; i < exs.length; i++) {
-        const g = [exs[i]];
-        while (exs[i].par && exs[i + 1]) g.push(exs[++i]);
-        h += `<div class="card">${g.length > 1 ? '<div class="par">Em par: uma série de cada, descanso no fim</div>' : ''}${g.map(cartaoEx).join('')}</div>`;
-      }
-    }
-  }
+  if (exs) h += `<div class="cab"><h2>${NOMES[tipoDia(k)]}</h2><button class="lig" data-aba="treino" id="ver-ex">Ver exercícios</button></div>${resumoTreino(exs)}`;
+  else { const t = proximoTipo(), d = proximoDia(t); h += `<div class="cab"><h2>Próximo treino</h2></div><div class="card"><button class="linha prox" id="ver-prox" data-aba="treino"><span class="ex-f">${FIGURAS(P.exercicios[t][0]?.id)}</span><span class="t"><b>${NOMES[t]}</b><small>${dataPt(d, { weekday: 'long', day: 'numeric', month: 'long' })}, ${P.exercicios[t].length} exercícios</small></span>${icone('dir')}</button></div>`; }
   h += `<div class="cab"><h2>Refeições do plano</h2></div>
     <div class="card">${P.refeicoes.map(m => comeu(k, m.id) ? `<div class="linha"><span class="semfoto p">${icone('ok')}</span><span class="t"><b class="mut">${esc(m.nome)}</b><small>Em vez disto: ${esc(comidas(k).filter(f => f.ref === m.id).map(f => f.nome).join(', '))}</small></span><span class="r">${comidas(k).filter(f => f.ref === m.id).reduce((t, f) => t + (+f.kcal || 0), 0)} kcal</span></div>` : `<label class="linha"><input type="checkbox" id="m-${m.id}" data-me="${m.id}" ${r.me?.[m.id] ? 'checked' : ''}><span class="t"><b>${esc(m.nome)}</b><small>${esc(m.desc)}</small></span><span class="r">${horaPt(m.hora)}<br>${m.kcal} kcal</span></label>`).join('')}</div>
     <div class="card"><label class="linha"><input type="checkbox" id="cr" data-cr="1" ${r.cr ? 'checked' : ''}><span class="t"><b>Creatina</b><small>3 a 5 g, a qualquer hora</small></span></label></div>
@@ -314,7 +335,7 @@ function limparFotos() { const lim = chave(mais(new Date(), -45)); for (const k 
 /* ---------- Treino guiado ---------- */
 function feitasDe(e) { const r = reg('dias', chave(dia)).ex?.[e.id] || {}, n = seriesDe(e); return Math.min(n, r.s === undefined ? (r.ok ? n : 0) : r.s); }
 function passos() {
-  const exs = P.exercicios[dia.getDay()] || [], l = [];
+  const exs = exsDia() || [], l = [];
   for (let i = 0; i < exs.length; i++) {
     const g = [exs[i]]; while (exs[i].par && exs[i + 1]) g.push(exs[++i]);
     const max = Math.max(...g.map(seriesDe));
@@ -343,7 +364,7 @@ function desenharTreino() {
     c = `<h2>Aquece 5 minutos</h2><p class="g-meta">Bicicleta ou corrida leve, e depois uma série leve do primeiro exercício.</p>${T ? anel : `<div class="g-fig">${FIGURAS('saltos', true)}</div>`}`;
     b = `${T ? '' : '<button class="bt" data-g="aquecer">Contar 5 minutos</button>'}<button class="bt p" data-g="iniciar">Começar os exercícios</button>`;
   } else if (G.vista === 'fim') {
-    const exs = P.exercicios[dia.getDay()] || [];
+    const exs = exsDia() || [];
     c = `<h2>Treino terminado</h2><div class="num g-num"><div><b>${duracao(reg('dias', G.k).tr) ? tempoLongo(duracao(reg('dias', G.k).tr)) : '–'}</b><span>duração</span></div><div><b>${feitas} de ${l.length}</b><span>séries</span></div></div><div class="g-lista">${exs.map(e => { const r = reg('dias', G.k).ex?.[e.id] || {}, u = e.carga && ultima(e.id, G.k), d = u && +r.kg ? +r.kg - +u.kg : 0; return `<div class="linha"><span class="t"><b>${esc(e.nome)}</b><small>${r.ok ? 'Séries completas' : feitasDe(e) ? `${feitasDe(e)} de ${seriesDe(e)} séries${r.f ? ', com repetições em falta' : ''}` : 'Não feito'}${d > 0 ? `, mais ${kgs(d)} kg do que na última vez` : ''}</small></span><span class="r">${+r.kg ? kgs(+r.kg) + ' kg' : ''}</span></div>`; }).join('')}</div>`;
     b = '<button class="bt p" data-g="fechar">Fechar</button>';
   } else if (desc) {
@@ -592,9 +613,18 @@ function abrirFolha(tipo, i) {
   f.showModal();
 }
 function verExercicio(e) {
-  const t = TECNICA[e.id], f = $('folha'); f.oninput = f.onchange = f.onclose = null;
-  f.innerHTML = `<form><div class="f-cab"><h2 id="f-tit" tabindex="-1" autofocus>${esc(e.nome)}</h2><button type="button" data-f="fechar" aria-label="Fechar">${icone('x')}</button></div><div class="g-fig">${FIGURAS(e.id, true)}</div>${t ? `<p class="mut">${t[0]}</p><ol class="g-tec">${t[1].map(x => `<li>${x}</li>`).join('')}</ol>` : ''}</form>`;
-  f.onclick = ev => { if (ev.target === f || ev.target.closest('[data-f]')) f.close(); }; f.showModal();
+  const t = TECNICA[e.id], f = $('folha'), h = (cargas().find(c => c.id === e.id)?.pts || []).slice(-5).reverse(), tp = P.exercicios[1].includes(e) ? 1 : 3, fig = FIGURAS(e.id, true);
+  f.oninput = f.onchange = f.onclose = null;
+  f.innerHTML = `<form><div class="f-cab"><h2 id="f-tit" tabindex="-1" autofocus>${esc(e.nome)}</h2><button type="button" data-f="fechar" aria-label="Fechar">${icone('x')}</button></div>${fig ? `<div class="g-fig">${fig}</div>` : ''}
+    <div class="num c-num"><div><b>${seriesDe(e)}</b><span>séries</span></div><div><b>${esc(e.reps.split(' por ')[0])}</b><span>${/ por /.test(e.reps) ? 'por ' + esc(e.reps.split(' por ')[1]) : 'repetições'}</span></div><div><b>${mmss(e.descanso)}</b><span>descanso</span></div></div>
+    ${t ? `<div><h3>Como se faz</h3><p class="mut">${t[0]}</p><ol class="g-tec">${t[1].map(x => `<li>${x}</li>`).join('')}</ol></div>` : ''}
+    ${h.length ? `<div><h3>Últimas cargas</h3>${h.map(x => `<p class="c-h"><span>${dataPt(ler(x.k))}${x.ok ? '' : ', séries por completar'}</span><b>${kgs(x.kg)} kg</b></p>`).join('')}</div>` : ''}
+    <button type="button" class="bt" data-f="editar">Editar exercício</button></form>`;
+  f.onclick = ev => {
+    const a = ev.target === f ? 'fechar' : ev.target.closest('[data-f]')?.dataset.f; if (!a) return; f.close();
+    if (a === 'editar') abrirFolha('ex' + tp, P.exercicios[tp].indexOf(e));
+  };
+  f.showModal();
 }
 function guardarChave() {
   const v = $('chave').value.trim();
@@ -628,7 +658,7 @@ async function importar(t) {
 }
 
 /* ---------- Toques e escrita ---------- */
-const irPara = d => { dia = d; N = { nome: '', kcal: '', ref: null }; desenhar(); };
+const irPara = d => { dia = d; tSel = 0; N = { nome: '', kcal: '', ref: null }; desenhar(); };
 document.addEventListener('click', ev => {
   const b = ev.target.closest('button'); if (!b || b.closest('#folha')) return;
   const s = b.dataset;
@@ -647,7 +677,7 @@ document.addEventListener('click', ev => {
     const e = acharEx(s.serie), r = reg('dias', chave(dia)).ex?.[e.id] || {}, n = +s.n, tot = seriesDe(e), antes = r.s === undefined ? (r.ok ? tot : 0) : r.s;
     const agora = n === antes ? n - 1 : n;
     guardarEx(e.id, { s: agora, ok: agora >= tot, f: false }); desenhar();
-    const l = P.exercicios[dia.getDay()] || [];
+    const l = exsDia() || [];
     if (agora > antes && !(e.par && l.indexOf(e) < l.length - 1)) comecar(e.descanso, e.nome);
   }
   else if (s.timer) { const e = acharEx(s.timer); comecar(e.descanso, e.nome); }
@@ -659,6 +689,9 @@ document.addEventListener('click', ev => {
   else if (b.id === 't-mais') somar15();
   else if (b.id === 't-fim') parar();
   else if (b.id === 'guiar') abrirTreino();
+  else if (s.tsel) { tSel = +s.tsel; desenhar(); }
+  else if (b.id === 'fazer') { guardar('dias', chave(dia), o => { o.tp = +s.tipo; }); abrirTreino(); }
+  else if (b.id === 'ed-treino') { aba = 'plano'; sub = 'editar'; desenhar(); scrollTo(0, 0); }
   else if (b.id === 'escrever') abrirComida();
   else if (s.fx) abrirComida(s.fx);
   else if (s.ver) verExercicio(acharEx(s.ver));
@@ -699,7 +732,10 @@ addEventListener('resize', () => { if (innerWidth !== larg) { larg = innerWidth;
 
 /* ---------- Arranque ---------- */
 carregar(); limparFotos(); desenhar();
-$('treino').addEventListener('close', () => { G = null; clearInterval(gInt); if (T) $('timer').hidden = false; else largarEcra(); desenhar(); });
+$('treino').addEventListener('close', () => {
+  // Saiu sem fazer nenhuma série: o dia volta ao treino do calendário.
+  const k = G.k, x = reg('dias', k); if (x.tp && !treinou(k, x.tp)) { tSel = x.tp; guardar('dias', k, o => { delete o.tp; delete o.tr; }); }
+  G = null; clearInterval(gInt); if (T) $('timer').hidden = false; else largarEcra(); desenhar(); });
 try { T = JSON.parse(localStorage.getItem(PRE + 'cronometro')); if (T && T.fim > Date.now() && T.total > 0) correr(); else { T = null; guardarT(); } } catch (e) { T = null; }
 navigator.storage?.persist?.().catch(() => {});
 addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); instalar = ev; if (aba === 'plano' && sub === 'dados') desenhar(); });
