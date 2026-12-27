@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Treino e nutrição</title>
+<meta name="description" content="Plano de treino e nutrição, com registo de cargas, refeições e peso.">
+<meta name="theme-color" content="#0d4a2b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Treino">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+<script src="tema.js"></script>
+</head>
+<body>
+<header>
+  <svg class="campo" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice" fill="none" stroke="#fff" stroke-width="1.5" aria-hidden="true"><path d="M200 0V240M0 55H55V185H0M400 55H345V185H400"/><circle cx="200" cy="120" r="52"/></svg>
+  <div class="w">
+    <div class="data">
+      <button id="prev" aria-label="Dia anterior"><svg class="i"><use href="#i-esq"/></svg></button>
+      <span id="date"></span>
+      <button id="next" aria-label="Dia seguinte"><svg class="i"><use href="#i-dir"/></svg></button>
+    </div>
+    <div class="titulo"><div><h1 id="title"></h1><p id="sub"></p></div><button id="hoje" hidden>Ir para hoje</button></div>
+    <div id="wk"></div>
+  </div>
+</header>
+
+<main class="w" id="main"></main>
+
+<div id="timer" hidden>
+  <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20"/><circle id="t-arco" class="t-arco" cx="24" cy="24" r="20" pathLength="100"/></svg>
+  <div class="t-txt"><b id="t-num" class="t-num" role="timer"></b><span id="t-nome"></span></div>
+  <button id="t-mais">+15 s</button>
+  <button id="t-fim" aria-label="Terminar descanso"><svg class="i"><use href="#i-x"/></svg></button>
+</div>
+<div id="aviso" role="status" aria-live="polite"></div>
+<nav aria-label="Secções"><div id="tabs"></div></nav>
+<dialog id="folha" aria-labelledby="f-tit"></dialog>
+<dialog id="treino" tabindex="-1" autofocus aria-label="Treino guiado"></dialog>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-esq" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-dir" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-relogio" viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M3.5 8.5a2 2 0 0 1 2-2h2L9 4h6l1.5 2.5h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.8" r="3.6"/></symbol>
+  <symbol id="i-lapis" viewBox="0 0 24 24"><path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19zM14 6.5l3.5 3.5"/></symbol>
+  <symbol id="i-mais" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-menos" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-dia" viewBox="0 0 24 24"><path d="M3 9.5v5M6 7v10M18 7v10M21 9.5v5M6 12h12"/></symbol>
+  <symbol id="i-progresso" viewBox="0 0 24 24"><path d="M4 4v16h16M7.5 15l4-4.5 3 2.5L20 7"/></symbol>
+  <symbol id="i-compras" viewBox="0 0 24 24"><path d="M4 9h16l-1.5 10.5h-13zM8.5 9L11 4M15.5 9L13 4"/></symbol>
+  <symbol id="i-plano" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+</defs></svg>
+<script src="plano.js"></script>
+<script src="figuras.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
