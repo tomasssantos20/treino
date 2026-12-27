@@ -284,3 +284,12 @@ form .bts .bt{flex:1;padding:0 10px}
 .sems small{display:block;font-size:12.5px;line-height:16px;height:16px;color:var(--mut)}
 .c-num{background:var(--bg);border-radius:14px;padding:12px;text-align:center}
 .c-h{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+
+/* Proteína, hidratos e gordura */
+#painel{flex-wrap:wrap}
+.macs{flex-basis:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;border-top:1px solid var(--line);padding-top:14px}
+.macs p{font-size:14px;color:var(--mut)}.macs p span{display:block;font-weight:600;color:var(--ink)}.macs p b{font:700 24px/1.2 var(--cond);color:var(--ink)}
+.macs .bar{height:6px;margin:5px 0 4px}.macs small{font-size:13px;color:var(--mut)}
+.macs-d{flex-basis:100%;font-size:15px}
+.tres{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.soma+.soma{border-top:1px solid var(--line)}

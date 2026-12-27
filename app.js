@@ -50,10 +50,13 @@ function limpar(o) {
   const t = v => String(v ?? '').slice(0, 300), id = v => t(v).replace(/[^\w-]/g, '');
   const n = (v, a, b, d) => { v = +v; return v >= a && v <= b ? v : d; };
   const m = PLANO_BASE.metas, r = { metas: {}, exercicios: {}, refeicoes: [], compras: [], antigos: {} };
-  r.metas = { kcal: n(o.metas.kcal, 1000, 8000, m.kcal), pesoInicial: n(o.metas.pesoInicial, 30, 200, m.pesoInicial), pesoObjetivo: n(o.metas.pesoObjetivo, 30, 200, m.pesoObjetivo) };
+  const mac = (x, c) => x[c] === null || x[c] === undefined || x[c] === '' ? null : n(x[c], 0, 1000, null);
+  r.metas = { kcal: n(o.metas.kcal, 1000, 8000, m.kcal), p: n(o.metas.p, 1, 1000, m.p), h: n(o.metas.h, 1, 1500, m.h), l: n(o.metas.l, 1, 500, m.l), pesoInicial: n(o.metas.pesoInicial, 30, 200, m.pesoInicial), pesoObjetivo: n(o.metas.pesoObjetivo, 30, 200, m.pesoObjetivo) };
   const ok = l => (Array.isArray(l) ? l : []).filter(x => x && id(x.id) && x.nome);
   for (const d of [1, 3]) r.exercicios[d] = ok(o.exercicios[d]).map(x => ({ id: id(x.id), nome: t(x.nome), series: Math.round(n(x.series, 1, 10, 3)), reps: t(x.reps), descanso: Math.round(n(x.descanso, 5, 900, 60)), par: !!x.par, carga: !!x.carga, nota: t(x.nota) }));
-  r.refeicoes = ok(o.refeicoes).map(x => ({ id: id(x.id), hora: /^\d\d:\d\d$/.test(x.hora) ? x.hora : '', nome: t(x.nome), desc: t(x.desc), kcal: Math.round(n(x.kcal, 0, 5000, 0)) }));
+  r.refeicoes = ok(o.refeicoes).map(x => ({ id: id(x.id), hora: /^\d\d:\d\d$/.test(x.hora) ? x.hora : '', nome: t(x.nome), desc: t(x.desc), kcal: Math.round(n(x.kcal, 0, 5000, 0)), p: mac(x, 'p'), h: mac(x, 'h'), l: mac(x, 'l') }));
+  // Planos guardados antes de haver proteína: usa os valores de base nas refeições que não foram mudadas.
+  for (const x of r.refeicoes) { const b = PLANO_BASE.refeicoes.find(y => y.id === x.id); if (b && x.p === null && x.h === null && x.l === null && b.desc === x.desc && b.kcal === x.kcal) Object.assign(x, { p: b.p, h: b.h, l: b.l }); }
   r.compras = ok(o.compras).map(x => ({ id: id(x.id), nome: t(x.nome), qtd: t(x.qtd) }));
   for (const k in o.antigos || {}) if (id(k)) r.antigos[id(k)] = t(o.antigos[k]);
   return r;
@@ -156,11 +159,21 @@ const feitoNaSemana = (w, t) => [0, 1, 2, 3, 4, 5, 6].some(i => treinou(chave(ma
 const SUGESTOES = [[105, '1 banana'], [180, '50 g de arroz ou massa, pesados em cru'], [270, '1 banana e 25 g de nozes'], [330, '1 fatia de pão com manteiga de amendoim e um copo de leite'], [560, 'um batido como o do plano']];
 const comidas = k => reg('dias', k).fx || [];
 const comeu = (k, id) => comidas(k).some(f => f.ref === id);
+const MACROS = [['p', 'Proteína'], ['h', 'Hidratos'], ['l', 'Gordura']];
+const FONTES = [[12, '100 g de queijo cottage'], [19, '3 ovos'], [25, '1 lata de atum'], [30, '130 g de frango ou peru']];
 function contas(k) {
-  const me = reg('dias', k).me || {}, fx = comidas(k), meta = P.metas.kcal;
-  let v = fx.reduce((s, f) => s + (+f.kcal || 0), 0), resto = 0; const falta = [];
-  for (const m of P.refeicoes) { if (fx.some(f => f.ref === m.id)) continue; if (me[m.id]) v += m.kcal; else { resto += m.kcal; falta.push(m); } }
-  return { v, meta, resto, falta, prox: falta[0] };
+  const me = reg('dias', k).me || {}, fx = comidas(k), meta = P.metas.kcal, falta = [], comido = [...fx];
+  for (const m of P.refeicoes) { if (fx.some(f => f.ref === m.id)) continue; (me[m.id] ? comido : falta).push(m); }
+  const soma = (l, c) => l.reduce((s, x) => s + (+x[c] || 0), 0), r = { v: soma(comido, 'kcal'), meta, resto: soma(falta, 'kcal'), falta, prox: falta[0], restoP: soma(falta, 'p') };
+  for (const [c] of MACROS) r[c] = Math.round(soma(comido, c));
+  r.sem = comido.filter(x => x.p === null || x.p === undefined).length;
+  return r;
+}
+function dicaProteina(c) {
+  if (c.sem) return `${c.sem === 1 ? 'Uma comida está' : c.sem + ' comidas estão'} sem proteína escrita, por isso o valor real é maior.`;
+  const dif = P.metas.p - c.p - c.restoP; if (dif <= 15) return '';
+  const f = FONTES.reduce((a, b) => Math.abs(b[0] - dif) < Math.abs(a[0] - dif) ? b : a);
+  return `Com o resto do plano vão faltar ${Math.round(dif)} g de proteína. Junta ${f[1]}, cerca de ${f[0]} g.`;
 }
 const horaPt = h => h ? h.replace(':', 'h').replace(/^0/, '').replace(/h00$/, 'h') : '';
 function orientacao(k) {
@@ -173,33 +186,40 @@ function orientacao(k) {
 function painel() {
   const k = chave(dia), c = contas(k), falta = c.meta - c.v, pc = Math.min(100, 100 * c.v / c.meta);
   return `<div class="anel"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52"/><circle class="v" cx="60" cy="60" r="52" pathLength="100" stroke-dasharray="${pc} 200" ${c.v ? '' : 'stroke-opacity="0"'}/></svg><div><b id="kf">${Math.abs(falta)}</b><span>${falta > 0 ? 'kcal em falta' : 'kcal a mais'}</span></div></div>
-    <div class="pn"><p class="pn-t"><b id="kc">${c.v}</b> de ${c.meta} kcal</p><p class="mut">${esc(orientacao(k))}</p></div>`;
+    <div class="pn"><p class="pn-t"><b id="kc">${c.v}</b> de ${c.meta} kcal</p><p class="mut">${esc(orientacao(k))}</p></div>
+    <div class="macs">${MACROS.map(([m, n]) => { const f = Math.round(P.metas[m]) - c[m]; return `<div><p><span>${n}</span><b id="mac-${m}">${c[m]}</b> de ${Math.round(P.metas[m])} g</p><div class="bar"><i style="transform:scaleX(${Math.min(1, c[m] / P.metas[m])})"></i></div><small>${f > 0 ? `faltam ${f} g` : 'meta cumprida'}</small></div>`; }).join('')}</div>${dicaProteina(c) ? `<p class="mut macs-d">${esc(dicaProteina(c))}</p>` : ''}`;
 }
 
 // O que está a ser escrito em «O que comi». ref null = a app sugere a refeição.
-let N = { nome: '', kcal: '', ref: null };
+const vazio = ref => ({ nome: '', kcal: '', p: '', h: '', l: '', ref });
+let N = vazio(null);
+const gp = x => x.p === null || x.p === undefined ? '' : `, ${kgs(+x.p)} g de proteína`;
 function secComi(k) {
   const c = contas(k), me = reg('dias', k).me || {}, falta = c.meta - c.v, ref = N.ref ?? refSugerida();
-  const l = [...P.refeicoes.filter(m => me[m.id] && !comeu(k, m.id)).map(m => ({ h: m.hora, t: `<div class="linha"><span class="t"><b>${esc(m.nome)}</b><small>Como no plano</small></span><span class="r">${m.kcal} kcal</span></div>` })),
-    ...comidas(k).map(f => ({ h: f.hora, t: `<button class="linha" id="fx-${esc(f.id)}" data-fx="${esc(f.id)}" aria-label="Editar ${esc(f.nome)}, ${+f.kcal || 0} kcal"><span class="t"><b>${esc(f.nome)}</b><small>${esc(P.refeicoes.find(m => m.id === f.ref)?.nome || 'Extra')}${f.hora ? ', ' + esc(horaPt(f.hora)) : ''}</small></span><span class="r">${+f.kcal || 0} kcal</span>${icone('dir')}</button>` }))].sort((a, b) => (a.h || '').localeCompare(b.h || ''));
+  const l = [...P.refeicoes.filter(m => me[m.id] && !comeu(k, m.id)).map(m => ({ h: m.hora, t: `<div class="linha"><span class="t"><b>${esc(m.nome)}</b><small>Como no plano${gp(m)}</small></span><span class="r">${m.kcal} kcal</span></div>` })),
+    ...comidas(k).map(f => ({ h: f.hora, t: `<button class="linha" id="fx-${esc(f.id)}" data-fx="${esc(f.id)}" aria-label="Editar ${esc(f.nome)}, ${+f.kcal || 0} kcal"><span class="t"><b>${esc(f.nome)}</b><small>${esc(P.refeicoes.find(m => m.id === f.ref)?.nome || 'Extra')}${f.hora ? ', ' + esc(horaPt(f.hora)) : ''}${gp(f)}</small></span><span class="r">${+f.kcal || 0} kcal</span>${icone('dir')}</button>` }))].sort((a, b) => (a.h || '').localeCompare(b.h || ''));
   const antes = Object.keys(conhecidas());
   return `<div class="cab"><h2>O que comi</h2></div><div class="card">
     <form id="comi"><label class="n1"><span>O que comeste</span><input id="n-nome" maxlength="60" list="n-lista" placeholder="Ex.: arroz com frango" autocomplete="off" enterkeyhint="next" value="${esc(N.nome)}"></label><datalist id="n-lista">${antes.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
       <label class="meio"><span>Calorias</span><input id="n-kcal" inputmode="numeric" maxlength="4" placeholder="kcal" autocomplete="off" enterkeyhint="done" value="${esc(N.kcal)}"></label>
       <label class="meio"><span>Refeição</span><select id="n-ref">${[...P.refeicoes.map(m => [m.id, m.nome]), ['', 'Extra']].map(([v, n]) => `<option value="${esc(v)}" ${v === ref ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+      <div class="tres">${MACROS.map(([m, n]) => `<label><span>${n}</span><input id="n-${m}" data-mac="${m}" inputmode="decimal" maxlength="5" placeholder="g" autocomplete="off" enterkeyhint="done" value="${esc(N[m])}"></label>`).join('')}</div>
       <button class="bt p">${icone('mais')}Juntar</button></form>
     ${l.map(x => x.t).join('') || '<p class="linha mut">Ainda não registaste nada neste dia.</p>'}
-    <div class="linha soma"><span class="t"><b>Total</b><small>${falta > 0 ? 'Faltam' : 'A mais'}</small></span><span class="r"><b>${c.v} kcal</b><small>${Math.abs(falta)} kcal</small></span></div></div>`;
+    <div class="linha soma"><span class="t"><b>Total</b><small>${falta > 0 ? 'Faltam' : 'A mais'}</small></span><span class="r"><b>${c.v} kcal</b><small>${Math.abs(falta)} kcal</small></span></div>
+    <div class="linha soma"><span class="t"><b>Proteína</b><small>${P.metas.p > c.p ? 'Faltam' : 'Meta cumprida'}</small></span><span class="r"><b>${c.p} g</b><small>${P.metas.p > c.p ? Math.round(P.metas.p - c.p) + ' g' : ''}</small></span></div></div>`;
 }
 // Comidas já escritas antes, com as últimas calorias, para não as repetires.
-function conhecidas() { const r = {}; for (const k of Object.keys(D.dias).sort()) for (const f of D.dias[k].fx || []) if (f.nome && +f.kcal) r[f.nome] = +f.kcal; return r; }
+function conhecidas() { const r = {}; for (const k of Object.keys(D.dias).sort()) for (const f of D.dias[k].fx || []) if (f.nome && +f.kcal) r[f.nome] = f; return r; }
+// Vazio quer dizer «não sei», que é diferente de 0 g.
+const lerMacros = o => Object.fromEntries(MACROS.map(([m]) => [m, String(o[m] ?? '').trim() === '' ? null : Math.min(1000, num(o[m]))]));
 function juntarComida() {
   const kc = Math.min(5000, Math.round(num(N.kcal))), nome = N.nome.trim(), k = chave(dia), ref = $('n-ref').value, d = new Date();
   if (!nome) { avisar('Escreve o que comeste.'); return $('n-nome').focus(); }
   if (!kc) { avisar('Escreve quantas calorias foram.'); return $('n-kcal').focus(); }
-  guardar('dias', k, o => { o.fx = [...(o.fx || []), { id: 'f' + Date.now().toString(36), ref, nome, kcal: kc, itens: [], hora: pad(d.getHours()) + ':' + pad(d.getMinutes()) }]; if (ref) o.me = { ...o.me, [ref]: true }; });
-  N = { nome: '', kcal: '', ref }; document.activeElement?.blur(); desenhar();
-  const c = contas(k); avisar(c.v < c.meta ? `${nome}: ${kc} kcal. Faltam ${c.meta - c.v}.` : `${nome}: ${kc} kcal. Meta do dia cumprida.`);
+  guardar('dias', k, o => { o.fx = [...(o.fx || []), { id: 'f' + Date.now().toString(36), ref, nome, kcal: kc, ...lerMacros(N), itens: [], hora: pad(d.getHours()) + ':' + pad(d.getMinutes()) }]; if (ref) o.me = { ...o.me, [ref]: true }; });
+  N = vazio(ref); document.activeElement?.blur(); desenhar();
+  const c = contas(k); avisar(c.v < c.meta ? `${nome}: ${kc} kcal. Faltam ${c.meta - c.v} kcal${P.metas.p > c.p ? ` e ${Math.round(P.metas.p - c.p)} g de proteína` : ''}.` : `${nome}: ${kc} kcal. Meta do dia cumprida.`);
 }
 
 function ecraDia() {
@@ -208,7 +228,7 @@ function ecraDia() {
   if (exs) h += `<div class="cab"><h2>${NOMES[tipoDia(k)]}</h2><button class="lig" data-aba="treino" id="ver-ex">Ver exercícios</button></div>${resumoTreino(exs)}`;
   else { const t = proximoTipo(), d = proximoDia(t); h += `<div class="cab"><h2>Próximo treino</h2></div><div class="card"><button class="linha prox" id="ver-prox" data-aba="treino"><span class="ex-f">${FIGURAS(P.exercicios[t][0]?.id)}</span><span class="t"><b>${NOMES[t]}</b><small>${dataPt(d, { weekday: 'long', day: 'numeric', month: 'long' })}, ${P.exercicios[t].length} exercícios</small></span>${icone('dir')}</button></div>`; }
   h += `<div class="cab"><h2>Refeições do plano</h2></div>
-    <div class="card">${P.refeicoes.map(m => comeu(k, m.id) ? `<div class="linha"><span class="semfoto p">${icone('ok')}</span><span class="t"><b class="mut">${esc(m.nome)}</b><small>Em vez disto: ${esc(comidas(k).filter(f => f.ref === m.id).map(f => f.nome).join(', '))}</small></span><span class="r">${comidas(k).filter(f => f.ref === m.id).reduce((t, f) => t + (+f.kcal || 0), 0)} kcal</span></div>` : `<label class="linha"><input type="checkbox" id="m-${m.id}" data-me="${m.id}" ${r.me?.[m.id] ? 'checked' : ''}><span class="t"><b>${esc(m.nome)}</b><small>${esc(m.desc)}</small></span><span class="r">${horaPt(m.hora)}<br>${m.kcal} kcal</span></label>`).join('')}</div>
+    <div class="card">${P.refeicoes.map(m => comeu(k, m.id) ? `<div class="linha"><span class="semfoto p">${icone('ok')}</span><span class="t"><b class="mut">${esc(m.nome)}</b><small>Em vez disto: ${esc(comidas(k).filter(f => f.ref === m.id).map(f => f.nome).join(', '))}</small></span><span class="r">${comidas(k).filter(f => f.ref === m.id).reduce((t, f) => t + (+f.kcal || 0), 0)} kcal</span></div>` : `<label class="linha"><input type="checkbox" id="m-${m.id}" data-me="${m.id}" ${r.me?.[m.id] ? 'checked' : ''}><span class="t"><b>${esc(m.nome)}</b><small>${esc(m.desc)}</small></span><span class="r">${horaPt(m.hora)}<br>${m.kcal} kcal${m.p === null || m.p === undefined ? '' : `<br>${kgs(+m.p)} g prot.`}</span></label>`).join('')}</div>
     <div class="card"><label class="linha"><input type="checkbox" id="cr" data-cr="1" ${r.cr ? 'checked' : ''}><span class="t"><b>Creatina</b><small>3 a 5 g, a qualquer hora</small></span></label></div>
     <p class="nota">Comeste exatamente o que está no plano? Marca o visto. Se foi outra coisa, ${FOTOS ? 'fotografa' : 'escreve-a em «O que comi»'}. As calorias são sempre aproximadas.</p>`;
   return h;
@@ -245,7 +265,7 @@ async function novaFoto(input) {
 }
 function abrirComida(id) {
   const f = id && comidas(chave(dia)).find(x => x.id === id);
-  C = f ? { k: chave(dia), id, ref: f.ref || '', nome: f.nome, itens: copia(f.itens || []), kcal: +f.kcal || 0, mini: f.foto, hora: f.hora, conf: f.conf, margem: f.margem, nota: f.nota, passo: 'depois' } : { k: chave(dia), ref: refSugerida(), texto: '', itens: [], kcal: 0, passo: FOTOS ? 'antes' : 'depois', erro: '' };
+  C = f ? { k: chave(dia), id, ref: f.ref || '', nome: f.nome, itens: copia(f.itens || []), kcal: +f.kcal || 0, mini: f.foto, hora: f.hora, conf: f.conf, margem: f.margem, nota: f.nota, p: f.p, h: f.h, l: f.l, passo: 'depois' } : { k: chave(dia), ref: refSugerida(), texto: '', itens: [], kcal: 0, passo: FOTOS ? 'antes' : 'depois', erro: '' };
   folhaComida();
 }
 function folhaComida() {
@@ -266,7 +286,7 @@ function folhaComida() {
       (C.itens.length ? `<div class="c-tot"><div class="num"><div><b id="c-kcal">${t.kcal}</b><span>kcal${C.margem ? `, margem de ${C.margem}` : ''}</span></div><div><b id="c-p">${t.p} g</b><span>proteína</span></div><div><b id="c-h">${t.h} g</b><span>hidratos</span></div><div><b id="c-l">${t.l} g</b><span>gordura</span></div></div></div>
         ${C.conf === 'baixa' ? '<p class="c-info">Estimativa pouco certa. Confirma as gramas antes de guardar.</p>' : ''}
         <div class="c-its">${C.itens.map((i, n) => `<div class="c-it"><span class="t"><b>${esc(i.nome)}</b><small id="c-k${n}">${i.kcal} kcal</small></span><input data-g="${n}" inputmode="numeric" maxlength="4" value="${i.g}" aria-label="${esc(i.nome)}: gramas"><span>g</span><button type="button" data-c="tira" data-n="${n}" aria-label="Tirar ${esc(i.nome)}">${icone('x')}</button></div>`).join('')}</div>${C.nota ? `<p class="mut">${esc(C.nota)}</p>` : ''}`
-        : `<label><span>Calorias</span><input id="c-mao" inputmode="numeric" maxlength="4" value="${C.kcal || ''}" autocomplete="off"></label>`) + refs +
+        : `<label><span>Calorias</span><input id="c-mao" inputmode="numeric" maxlength="4" value="${C.kcal || ''}" autocomplete="off"></label><div class="tres">${MACROS.map(([m, n]) => `<label><span>${n}</span><input id="m-mac-${m}" data-cm="${m}" inputmode="decimal" maxlength="5" placeholder="g" value="${C[m] === null || C[m] === undefined ? '' : kgs(+C[m])}" autocomplete="off"></label>`).join('')}</div>`) + refs +
       `<button type="button" class="bt p" data-c="guardar">Guardar refeição</button>${C.id ? '<button type="button" class="bt e" data-c="apagar">Apagar</button>' : ''}`;
   }
   f.innerHTML = `<form>${h}</form>`;
@@ -275,6 +295,7 @@ function folhaComida() {
     const e = ev.target;
     if (e.id === 'c-texto') C.texto = e.value; else if (e.id === 'c-ref') C.ref = e.value; else if (e.id === 'c-nome') C.nome = e.value;
     else if (e.id === 'c-mao') C.kcal = Math.min(5000, Math.round(num(e.value)));
+    else if (e.dataset.cm) C[e.dataset.cm] = e.value;
     else if (e.dataset.g) {
       const i = C.itens[e.dataset.g]; i.b ||= { g: i.g || 1, kcal: i.kcal, p: i.p, h: i.h, l: i.l };
       i.g = Math.min(5000, Math.round(num(e.value))); for (const c of ['kcal', 'p', 'h', 'l']) i[c] = Math.round(i.b[c] * i.g / i.b.g);
@@ -318,7 +339,7 @@ function guardarComida() {
   const kc = C.itens.length ? totais(C.itens).kcal : C.kcal, k = C.k;
   if (!kc) { avisoFolha('Escreve as calorias antes de guardar.'); return; }
   const d = new Date(), id = C.id || 'f' + Date.now().toString(36);
-  const r = { id, ref: C.ref, nome: (C.nome || '').trim() || 'Refeição', kcal: kc, itens: C.itens.map(({ b, ...i }) => i), hora: C.hora || pad(d.getHours()) + ':' + pad(d.getMinutes()), conf: C.conf, margem: C.margem, nota: C.nota, foto: C.mini };
+  const r = { id, ref: C.ref, nome: (C.nome || '').trim() || 'Refeição', kcal: kc, ...(C.itens.length ? (({ p, h, l }) => ({ p, h, l }))(totais(C.itens)) : lerMacros(C)), itens: C.itens.map(({ b, ...i }) => i), hora: C.hora || pad(d.getHours()) + ':' + pad(d.getMinutes()), conf: C.conf, margem: C.margem, nota: C.nota, foto: C.mini };
   const velha = comidas(k).find(x => x.id === id)?.ref;
   guardar('dias', k, o => {
     o.fx = C.id ? (o.fx || []).map(x => x.id === id ? r : x) : [...(o.fx || []), r];
@@ -552,21 +573,21 @@ const LISTAS = {
 const F_EX = [['nome', 'Nome', 'text', 'required maxlength="60"'], ['series', 'Séries', 'number', 'required min="1" max="10" step="1"', 1], ['reps', 'Repetições', 'text', 'required maxlength="30"', 1], ['descanso', 'Descanso em segundos', 'number', 'required min="5" max="900" step="1"'], ['nota', 'Nota (opcional)', 'text', 'maxlength="80"'], ['carga', 'Registar carga em kg', 'checkbox'], ['par', 'Em par com o exercício seguinte', 'checkbox']];
 const CAMPOS = {
   ex1: F_EX, ex3: F_EX,
-  ref: [['nome', 'Nome', 'text', 'required maxlength="60"'], ['hora', 'Hora', 'time', '', 1], ['kcal', 'Calorias', 'number', 'required min="0" max="5000" step="1"', 1], ['desc', 'O que comes', 'textarea', 'maxlength="300"']],
+  ref: [['nome', 'Nome', 'text', 'required maxlength="60"'], ['hora', 'Hora', 'time', '', 1], ['kcal', 'Calorias', 'number', 'required min="0" max="5000" step="1"', 1], ['p', 'Proteína (g)', 'number', 'min="0" max="1000" step="0.1"', 1], ['h', 'Hidratos (g)', 'number', 'min="0" max="1000" step="0.1"', 1], ['l', 'Gordura (g)', 'number', 'min="0" max="500" step="0.1"', 1], ['desc', 'O que comes', 'textarea', 'maxlength="300"']],
   com: [['nome', 'Produto', 'text', 'required maxlength="60"'], ['qtd', 'Quantidade', 'text', 'maxlength="80"']],
-  metas: [['kcal', 'Calorias por dia', 'number', 'required min="1000" max="8000" step="1"'], ['pesoInicial', 'Peso inicial (kg)', 'number', 'required min="30" max="200" step="0.1"', 1], ['pesoObjetivo', 'Objetivo (kg)', 'number', 'required min="30" max="200" step="0.1"', 1]]
+  metas: [['kcal', 'Calorias por dia', 'number', 'required min="1000" max="8000" step="1"', 1], ['p', 'Proteína (g)', 'number', 'required min="1" max="1000" step="0.1"', 1], ['h', 'Hidratos (g)', 'number', 'required min="1" max="1000" step="0.1"', 1], ['l', 'Gordura (g)', 'number', 'required min="1" max="500" step="0.1"', 1], ['pesoInicial', 'Peso inicial (kg)', 'number', 'required min="30" max="200" step="0.1"', 1], ['pesoObjetivo', 'Objetivo (kg)', 'number', 'required min="30" max="200" step="0.1"', 1]]
 };
 const NOVO = { ex1: { series: 3, reps: '8', descanso: 90, carga: true }, ref: { kcal: 300 }, com: {} };
 NOVO.ex3 = NOVO.ex1;
 
 function ecraPlano() {
   const h = seg('sub', sub, [['regras', 'Regras'], ['editar', 'Editar'], ['dados', 'Dados']]);
-  if (sub === 'regras') return h + REGRAS.map(([t, l]) => `<div class="cab"><h2>${t}</h2></div><div class="card pad"><ul>${l.map(x => `<li>${esc(x.replace('{kcal}', P.metas.kcal))}</li>`).join('')}</ul></div>`).join('');
+  if (sub === 'regras') return h + REGRAS.map(([t, l]) => `<div class="cab"><h2>${t}</h2></div><div class="card pad"><ul>${l.map(x => `<li>${esc(x.replace(/\{(\w+)\}/g, (_, c) => P.metas[c]))}</li>`).join('')}</ul></div>`).join('');
   if (sub === 'editar') {
     const soma = P.refeicoes.reduce((s, m) => s + m.kcal, 0), dif = soma - P.metas.kcal;
-    const det = { ex1: e => `${e.series} × ${esc(e.reps)}, descanso ${e.descanso} s${e.par ? ', em par com o seguinte' : ''}`, ref: m => `${m.hora ? m.hora + ', ' : ''}${m.kcal} kcal`, com: c => esc(c.qtd) };
+    const det = { ex1: e => `${e.series} × ${esc(e.reps)}, descanso ${e.descanso} s${e.par ? ', em par com o seguinte' : ''}`, ref: m => `${m.hora ? m.hora + ', ' : ''}${m.kcal} kcal${gp(m)}`, com: c => esc(c.qtd) };
     det.ex3 = det.ex1;
-    return h + `<div class="cab"><h2>Metas</h2></div><div class="card"><button class="linha" id="ed-metas" data-ed="metas"><span class="t"><b>${P.metas.kcal} kcal por dia</b><small>De ${kgs(P.metas.pesoInicial)} kg para ${kgs(P.metas.pesoObjetivo)} kg</small></span>${icone('dir')}</button></div>` +
+    return h + `<div class="cab"><h2>Metas</h2></div><div class="card"><button class="linha" id="ed-metas" data-ed="metas"><span class="t"><b>${P.metas.kcal} kcal por dia</b><small>${P.metas.p} g de proteína, ${P.metas.h} g de hidratos, ${P.metas.l} g de gordura</small><small>De ${kgs(P.metas.pesoInicial)} kg para ${kgs(P.metas.pesoObjetivo)} kg</small></span>${icone('dir')}</button></div>` +
       Object.entries(LISTAS).map(([k, L]) => `<div class="cab"><h2>${L.tit}</h2>${k === 'ref' ? `<span class="mut">${soma} kcal${Math.abs(dif) >= 50 ? `, ${Math.abs(dif)} ${dif > 0 ? 'acima' : 'abaixo'} da meta` : ''}</span>` : ''}</div>
         <div class="card">${L.l().map((x, i) => `<button class="linha" id="ed-${k}-${i}" data-ed="${k}" data-i="${i}"><span class="t"><b>${esc(x.nome)}</b><small>${det[k](x)}</small></span>${icone('dir')}</button>`).join('')}<button class="linha add" id="ed-${k}-novo" data-ed="${k}" data-i="-1">${icone('mais')}Juntar ${L.um}</button></div>`).join('') +
       '<div class="bts"><button class="bt e" id="repor">Repor o plano original</button></div>';
@@ -595,7 +616,7 @@ function abrirFolha(tipo, i) {
   f.querySelector('form').onsubmit = ev => {
     ev.preventDefault();
     const d = new FormData(ev.target), o = {};
-    for (const [c, , t] of CAMPOS[tipo]) o[c] = t === 'checkbox' ? d.has(c) : t === 'number' ? +d.get(c) : d.get(c).trim();
+    for (const [c, , t] of CAMPOS[tipo]) o[c] = t === 'checkbox' ? d.has(c) : t === 'number' ? (d.get(c) === '' ? null : +d.get(c)) : d.get(c).trim();
     if ('nome' in o && !o.nome) { ev.target.elements.nome.value = ''; return ev.target.reportValidity(); }
     if (tipo === 'metas') P.metas = o;
     else if (novo) lista.push({ id: 'n' + Date.now().toString(36), ...o });
@@ -658,7 +679,7 @@ async function importar(t) {
 }
 
 /* ---------- Toques e escrita ---------- */
-const irPara = d => { dia = d; tSel = 0; N = { nome: '', kcal: '', ref: null }; desenhar(); };
+const irPara = d => { dia = d; tSel = 0; N = vazio(null); desenhar(); };
 document.addEventListener('click', ev => {
   const b = ev.target.closest('button'); if (!b || b.closest('#folha')) return;
   const s = b.dataset;
@@ -704,8 +725,9 @@ document.addEventListener('click', ev => {
 document.addEventListener('input', ev => {
   const t = ev.target, s = t.dataset, k = chave(dia);
   if (s.me) { guardar('dias', k, o => { o.me = { ...o.me, [s.me]: t.checked }; }); const y = t.getBoundingClientRect().top; desenhar(); scrollBy(0, $(t.id).getBoundingClientRect().top - y); }
-  else if (t.id === 'n-nome') { N.nome = t.value; const c = conhecidas()[t.value]; if (c && !N.kcal) { N.kcal = String(c); $('n-kcal').value = c; } }
+  else if (t.id === 'n-nome') { N.nome = t.value; const c = conhecidas()[t.value]; if (c && !N.kcal) for (const x of ['kcal', 'p', 'h', 'l']) if (c[x] !== null && c[x] !== undefined) { N[x] = kgs(+c[x]); $('n-' + x).value = N[x]; } }
   else if (t.id === 'n-kcal') N.kcal = t.value;
+  else if (s.mac) N[s.mac] = t.value;
   else if (t.id === 'n-ref') N.ref = t.value;
   else if (s.cr) guardar('dias', k, o => { o.cr = t.checked; });
   else if (s.ok) { const e = acharEx(s.ok); guardarEx(e.id, t.checked ? { ok: true, f: false, s: seriesDe(e) } : { ok: false, f: true }); if (!t.checked && reg('dias', k).ex[e.id].s === undefined) guardarEx(e.id, { s: seriesDe(e) }); desenhar(); }

@@ -1,6 +1,6 @@
 // Guarda a app no telemóvel para abrir sem internet.
 // Sempre que mudares algum ficheiro e o publicares, sobe este número: é isso que faz chegar a versão nova.
-const VERSAO = 'treino-v5';
+const VERSAO = 'treino-v6';
 const FICHEIROS = ['./', 'style.css', 'plano.js', 'app.js', 'figuras.js', 'tema.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
   'fonts/barlow-400.woff2', 'fonts/barlow-500.woff2', 'fonts/barlow-600.woff2', 'fonts/condensed-600.woff2', 'fonts/condensed-700.woff2'];

@@ -2,7 +2,7 @@
 // O que mudares na app (Plano > Editar) fica guardado no telemóvel e passa à frente deste ficheiro.
 // Não mudes os "id": é por eles que os registos antigos se ligam ao plano.
 const PLANO_BASE = {
-  metas: { kcal: 3000, pesoInicial: 63, pesoObjetivo: 65.5 },
+  metas: { kcal: 3000, p: 150, h: 375, l: 100, pesoInicial: 63, pesoObjetivo: 65.5 },
 
   // descanso em segundos. par: true = faz-se em par com o exercício seguinte e só se descansa no fim do par.
   // carga: true = regista os quilos.
@@ -26,13 +26,14 @@ const PLANO_BASE = {
     ]
   },
 
+  // p proteína, h hidratos, l gordura, em gramas. São estimativas a partir dos alimentos de cada refeição.
   refeicoes: [
-    { id: '0', hora: '08:00', nome: 'Pequeno-almoço', desc: '3 torradas de pão de chia, 100 g de queijo cottage, 300 ml de leite', kcal: 540 },
-    { id: '1', hora: '10:30', nome: 'Lanche da manhã', desc: '1 iogurte, 1 banana, um punhado de nozes', kcal: 340 },
-    { id: '2', hora: '13:00', nome: 'Almoço', desc: '100 g de arroz ou massa em cru, 130 g de frango, peru ou peixe, legumes, 1 colher de sopa de azeite', kcal: 660 },
-    { id: '3', hora: '17:00', nome: 'Batido', desc: '300 ml de leite, 60 g de aveia, 1 banana, 1 colher de sopa de manteiga de amendoim', kcal: 560 },
-    { id: '4', hora: '20:30', nome: 'Jantar', desc: '400 g de batata ou 100 g de massa, 130 g de carne ou peixe ou 2-3 ovos, legumes, 1 colher de sopa de azeite', kcal: 640 },
-    { id: '5', hora: '22:30', nome: 'Ceia', desc: '1 fatia de pão com 1 colher de sopa de manteiga de amendoim, 1 peça de fruta', kcal: 260 }
+    { id: '0', hora: '08:00', nome: 'Pequeno-almoço', desc: '3 torradas de pão de chia, 100 g de queijo cottage, 300 ml de leite', kcal: 540, p: 34, h: 65, l: 16 },
+    { id: '1', hora: '10:30', nome: 'Lanche da manhã', desc: '1 iogurte, 1 banana, um punhado de nozes', kcal: 340, p: 9, h: 34, l: 19 },
+    { id: '2', hora: '13:00', nome: 'Almoço', desc: '100 g de arroz ou massa em cru, 130 g de frango, peru ou peixe, legumes, 1 colher de sopa de azeite', kcal: 660, p: 40, h: 86, l: 16 },
+    { id: '3', hora: '17:00', nome: 'Batido', desc: '300 ml de leite, 60 g de aveia, 1 banana, 1 colher de sopa de manteiga de amendoim', kcal: 560, p: 23, h: 77, l: 17 },
+    { id: '4', hora: '20:30', nome: 'Jantar', desc: '400 g de batata ou 100 g de massa, 130 g de carne ou peixe ou 2-3 ovos, legumes, 1 colher de sopa de azeite', kcal: 640, p: 39, h: 76, l: 20 },
+    { id: '5', hora: '22:30', nome: 'Ceia', desc: '1 fatia de pão com 1 colher de sopa de manteiga de amendoim, 1 peça de fruta', kcal: 260, p: 8, h: 37, l: 10 }
   ],
 
   compras: [
@@ -70,7 +71,7 @@ const DIAS = [
 
 const REGRAS = [
   ['Ginásio', ['Aquece 5 minutos e acaba cada série com 2 repetições de reserva.', 'Completaste todas as séries? Sobe 2,5 kg na vez seguinte.', 'Nas semanas 6 e 12 faz metade das séries, para recuperar.', 'Se sentires as pernas pesadas à quinta, tira uma série ao agachamento e outra ao peso morto.']],
-  ['Comida', ['Meta: cerca de {kcal} kcal por dia. Para manter 63 kg seriam cerca de 2700 a 2750.', 'Falhaste uma refeição? Junta o que faltou à seguinte ou bebe um batido.', 'Dia corrido: junta o lanche da manhã ao pequeno-almoço.', 'Futebol: batido 1h30 a 2h antes, jantar logo depois.', 'Domingo: arroz ou massa 3 horas antes do jogo, com pouca gordura.']],
+  ['Comida', ['Meta: cerca de {kcal} kcal por dia. Para manter 63 kg seriam cerca de 2700 a 2750.', 'Proteína: cerca de {p} g por dia, repartida pelas refeições. Hidratos: {h} g. Gordura: {l} g.', 'Falhaste uma refeição? Junta o que faltou à seguinte ou bebe um batido.', 'Dia corrido: junta o lanche da manhã ao pequeno-almoço.', 'Futebol: batido 1h30 a 2h antes, jantar logo depois.', 'Domingo: arroz ou massa 3 horas antes do jogo, com pouca gordura.']],
   ['Suplementos', ['Creatina: 3 a 5 g por dia, a qualquer hora. Pode dar até 1 kg de água nas primeiras semanas. Com problemas de rins, fala antes com um médico.', 'Proteína em pó: só quando falhares uma refeição.']],
   ['Peso', ['Pesa-te 3 manhãs por semana e olha para a média, não para um dia só.', 'Sem subir em 2 semanas: mais 200 kcal, por exemplo 50 g de arroz ou massa.', 'A subir mais de 0,4 kg por semana: menos 150 a 200 kcal.']]
 ];
